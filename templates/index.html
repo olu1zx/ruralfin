@@ -119,6 +119,7 @@ input[type=file]::file-selector-button { font:inherit; padding:7px 12px; margin-
 .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
 .rag-icon-btn { width:46px; height:46px; padding:10px; display:inline-flex; align-items:center; justify-content:center; }
 .rag-icon-btn svg { width:24px; height:24px; }
+.rag-fact { margin:8px 0; padding:10px 12px; border-left:3px solid var(--forest); border-radius:4px; background:var(--forest-tint); }
 button,.button { font:inherit; border:1px solid var(--border); border-radius:8px; padding:10px 16px; cursor:pointer; color:var(--forest-dark); background:var(--forest-tint); font-weight:600; text-decoration:none; transition:background .15s; }
 button.primary,.button.primary { color:white; background:var(--forest); border-color:var(--forest); }
 button.primary:hover { background:var(--forest-dark); }
@@ -399,7 +400,10 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--border);border-
     <section id="ragResultado" class="card hidden" aria-live="polite">
       <h3 id="ragTipoBusca"></h3>
       <p id="ragResposta" style="white-space:pre-wrap"></p>
-      <h3>Registros consultados</h3>
+      <div id="ragResumo"></div>
+      <h3>Lançamentos encontrados</h3>
+      <div id="ragRegistros" class="table-wrap"></div>
+      <h3>Fontes consultadas</h3>
       <ul id="ragFontes"></ul>
     </section>
     {% elif recurso is defined %}
@@ -1093,7 +1097,28 @@ ragFormulario.addEventListener('submit',async evento=>{
     const resposta=await fetch('/api/consulta-rag',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({pergunta:document.getElementById('ragPergunta').value,modo:document.getElementById('ragModo').value,apiKey:document.getElementById('ragApiKey').value})});
     let dados;try{dados=await resposta.json();}catch{throw new Error('O servidor retornou uma resposta inesperada. Recarregue a página e tente novamente.');}
     if(!resposta.ok)throw new Error(dados.error||'Não foi possível concluir a consulta.');
-    document.getElementById('ragTipoBusca').textContent=dados.busca;document.getElementById('ragResposta').textContent=dados.resposta;
+    document.getElementById('ragTipoBusca').textContent=dados.busca;
+    const respostaLimpa=String(dados.resposta||'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/^\s*\d+\.\s*/gm,'').replace(/^\s*[-*]\s+/gm,'').trim();
+    document.getElementById('ragResposta').textContent=respostaLimpa;
+    const resumo=document.getElementById('ragResumo');resumo.replaceChildren();
+    const moeda=valor=>Number(valor||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    for(const item of (dados.resumos||[])){
+      const linha=document.createElement('p');linha.className='rag-fact';
+      const classificacao=item.classificacao?`${item.classificacao}: `:'';
+      linha.textContent=`${classificacao}${item.mes} de ${item.ano} — ${item.tipo} (${item.status.toLowerCase()}): ${item.quantidade} registro(s), ${moeda(item.total)}.`;
+      resumo.append(linha);
+    }
+    const lancamentos=document.getElementById('ragRegistros');lancamentos.replaceChildren();
+    if((dados.registros||[]).length){
+      const tabela=document.createElement('table');tabela.setAttribute('aria-label','Lançamentos encontrados');
+      const colunas=[['id','ID'],['tipo','Tipo'],['data','Data'],['nota','Nota / documento'],['pessoa','Fornecedor / cliente'],['valor','Valor'],['status','Situação']];
+      const cabecalho=document.createElement('thead'),linhaCabecalho=document.createElement('tr');
+      for(const [,rotulo] of colunas){const celula=document.createElement('th');celula.textContent=rotulo;linhaCabecalho.append(celula);}
+      cabecalho.append(linhaCabecalho);tabela.append(cabecalho);
+      const corpo=document.createElement('tbody');
+      for(const registro of dados.registros){const linha=document.createElement('tr');for(const [campo] of colunas){const celula=document.createElement('td');celula.textContent=campo==='valor'?moeda(registro[campo]):campo==='data'?new Date(registro[campo]+'T00:00:00').toLocaleDateString('pt-BR'):String(registro[campo]??'');linha.append(celula);}corpo.append(linha);}
+      tabela.append(corpo);lancamentos.append(tabela);
+    }else{lancamentos.textContent='Nenhum lançamento correspondente foi localizado.';}
     const fontes=document.getElementById('ragFontes');fontes.replaceChildren();
     if(dados.fontes.length){for(const fonte of dados.fontes){const item=document.createElement('li');item.textContent=fonte.titulo;fontes.append(item);}}
     else{const item=document.createElement('li');item.textContent='Nenhum registro foi localizado.';fontes.append(item);}
