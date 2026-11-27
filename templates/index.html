@@ -117,6 +117,8 @@ input[type=file]::file-selector-button { font:inherit; padding:7px 12px; margin-
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 .full { grid-column:1/-1; }
 .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+.rag-icon-btn { width:46px; height:46px; padding:10px; display:inline-flex; align-items:center; justify-content:center; }
+.rag-icon-btn svg { width:24px; height:24px; }
 button,.button { font:inherit; border:1px solid var(--border); border-radius:8px; padding:10px 16px; cursor:pointer; color:var(--forest-dark); background:var(--forest-tint); font-weight:600; text-decoration:none; transition:background .15s; }
 button.primary,.button.primary { color:white; background:var(--forest); border-color:var(--forest); }
 button.primary:hover { background:var(--forest-dark); }
@@ -390,7 +392,7 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--border);border-
             <textarea id="ragPergunta" rows="3" maxlength="500" required placeholder="Ex.: Quais despesas de manutenção foram registradas em outubro?"></textarea>
           </div>
         </div>
-        <div class="actions"><button class="primary" type="submit" id="ragEnviar">Pesquisar</button></div>
+        <div class="actions"><button class="primary rag-icon-btn" type="submit" id="ragEnviar" aria-label="Pesquisar" title="Pesquisar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg></button></div>
       </form>
       <div id="ragStatus" class="status" role="status" aria-live="polite"></div>
     </section>

@@ -648,7 +648,7 @@ def configurar():
     (RAIZ / '.env').write_text(
         f'PGHOST=127.0.0.1\nPGPORT={porta}\nPGDATABASE=ruralfin\nPGUSER=ruralfin_app\nPGPASSWORD={senha_app}\n'
         f'SECRET_KEY={segredo}\nPORT=5001\nAPP_USERNAME=admin\nAPP_PASSWORD=\nAPP_ENV=development\n'
-        'GEMINI_MODELS=gemini-3.8-flash,gemini-3.5-flash\nGEMINI_API_KEY=\n', encoding='utf-8')
+        'GEMINI_MODELS=gemini-3.8-flash,gemini-3.5-flash-lite\nGEMINI_API_KEY=\n', encoding='utf-8')
     (LOCAL / 'pgadmin-servidor.json').write_text(json.dumps({'Servers': {'1': {
         'Name': 'RuralFin local', 'Group': 'Servers', 'Host': '127.0.0.1', 'Port': porta,
         'MaintenanceDB': 'ruralfin', 'Username': 'ruralfin_app', 'SSLMode': 'prefer', 'SavePassword': False,
@@ -801,7 +801,7 @@ def erro_http(erro):
 
 # Tenta o modelo principal; se estiver sobrecarregado (503) ou indisponível (404),
 # tenta o próximo da lista.
-GEMINI_MODELS = [m.strip() for m in os.getenv('GEMINI_MODELS', 'gemini-3.8-flash,gemini-3.5-flash').split(',') if m.strip()]
+GEMINI_MODELS = [m.strip() for m in os.getenv('GEMINI_MODELS', 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',') if m.strip()]
 
 def gemini_url(model: str) -> str:
     return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -1031,29 +1031,62 @@ def gerar_resposta_rag(api_key, pergunta, documentos):
     corpo = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
              'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 700}}
     headers = {'Content-Type': 'application/json', 'x-goog-api-key': api_key}
-    try:
-        modelo = GEMINI_MODELS[0] if GEMINI_MODELS else 'gemini-3.8-flash'
-        resposta = requests.post(gemini_url(modelo), json=corpo, headers=headers, timeout=(5, 45))
-    except requests.exceptions.Timeout as erro:
-        raise ErroValidacao('O Gemini demorou ao elaborar a resposta. Tente novamente.') from erro
-    except requests.exceptions.RequestException as erro:
-        raise ErroValidacao('Não foi possível conectar ao Gemini. Tente novamente.') from erro
-    if not resposta.ok:
-        if resposta.status_code == 429:
-            mensagem = 'O Gemini está ocupado ou atingiu o limite de uso. Tente novamente em instantes.'
-        elif resposta.status_code in (401, 403):
-            mensagem = 'A chave do Gemini não foi aceita. Confira a chave no Google AI Studio.'
-        else:
-            mensagem = 'O Gemini não conseguiu elaborar a resposta desta vez. Tente novamente.'
-        raise ErroValidacao(mensagem)
-    try:
-        partes = resposta.json()['candidates'][0]['content']['parts']
-        texto_resposta = '\n'.join(parte['text'] for parte in partes if 'text' in parte).strip()
-    except (ValueError, KeyError, IndexError, TypeError):
-        texto_resposta = ''
-    if not texto_resposta:
-        raise ErroValidacao('O Gemini não retornou uma resposta. Tente reformular a pergunta.')
-    return texto_resposta
+    modelos = GEMINI_MODELS or ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+    ultima_mensagem = 'O Gemini não conseguiu elaborar a resposta desta vez. Tente novamente.'
+    for modelo in modelos:
+        for tentativa in range(2):
+            try:
+                resposta = requests.post(gemini_url(modelo), json=corpo, headers=headers, timeout=(5, 35))
+            except requests.exceptions.Timeout:
+                current_app.logger.warning('Consulta RAG Gemini: timeout; modelo=%s tentativa=%s', modelo, tentativa + 1)
+                ultima_mensagem = 'O Gemini demorou para responder. Tente novamente em instantes.'
+                if tentativa == 0:
+                    time.sleep(1)
+                    continue
+                break
+            except requests.exceptions.RequestException as erro:
+                current_app.logger.warning('Consulta RAG Gemini: falha de conexão; tipo=%s', type(erro).__name__)
+                raise ErroValidacao('Não foi possível conectar ao Gemini. Confira sua conexão e tente novamente.') from erro
+
+            if resposta.ok:
+                try:
+                    partes = resposta.json()['candidates'][0]['content']['parts']
+                    texto_resposta = '\n'.join(parte['text'] for parte in partes if 'text' in parte).strip()
+                except (ValueError, KeyError, IndexError, TypeError):
+                    texto_resposta = ''
+                if texto_resposta:
+                    return texto_resposta
+                current_app.logger.warning('Consulta RAG Gemini: resposta sem texto; modelo=%s', modelo)
+                ultima_mensagem = 'O Gemini retornou uma resposta vazia. Reformule a pergunta e tente novamente.'
+                break
+
+            try:
+                erro_api = resposta.json().get('error', {})
+                codigo_api = erro_api.get('status', '') if isinstance(erro_api, dict) else ''
+            except (ValueError, AttributeError):
+                codigo_api = ''
+            current_app.logger.warning('Consulta RAG Gemini: erro HTTP %s; codigo=%s modelo=%s',
+                                       resposta.status_code, codigo_api or 'não informado', modelo)
+            if resposta.status_code in (401, 403):
+                raise ErroValidacao('A chave do Gemini não foi aceita. Confira a chave no Google AI Studio.')
+            if resposta.status_code == 404:
+                ultima_mensagem = 'O modelo do Gemini não está disponível para esta chave. Confira os modelos configurados.'
+                break
+            if resposta.status_code in (429, 500, 502, 503, 504):
+                if resposta.status_code == 429:
+                    ultima_mensagem = 'O Gemini atingiu o limite de uso. Tente novamente mais tarde.'
+                else:
+                    ultima_mensagem = 'O Gemini está temporariamente ocupado. Tente novamente em instantes.'
+                if tentativa == 0:
+                    time.sleep(1)
+                    continue
+                break
+            if resposta.status_code == 400:
+                ultima_mensagem = 'O Gemini recusou esta solicitação (erro 400). Reformule a pergunta e tente novamente.'
+            else:
+                ultima_mensagem = f'O Gemini retornou o erro {resposta.status_code}. Tente novamente ou confira o modelo configurado.'
+            break
+    raise ErroValidacao(ultima_mensagem)
 
 # Categorias de despesa definidas no projeto (o Gemini classifica a
 # nota fiscal em uma destas, com base nos produtos identificados).
