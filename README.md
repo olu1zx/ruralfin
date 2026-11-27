@@ -19,7 +19,7 @@ acesso; para extração de PDFs, informe sua chave do Gemini na interface.
 
 ## O que a segunda etapa faz
 
-Todas as abas do sistema mostram no canto inferior a versão 2.0, a data e o código do
+Todas as abas do sistema mostram no canto inferior a versão 3.0, a data e o código do
 commit publicado, com link para o GitHub. A data usa o horário de Brasília.
 Na publicação pelo terminal, envie `APP_COMMIT_SHA` e `APP_COMMIT_DATE` como
 variáveis dessa publicação, obtidas com `git rev-parse HEAD` e
@@ -115,6 +115,26 @@ os campos PGHOST, PGPORT, PGDATABASE, PGUSER e PGPASSWORD no `.env`, usando
 
 Para extrair PDFs, informe sua chave do Gemini na interface ou configure
 `GEMINI_API_KEY` no `.env`.
+
+## Etapa 3 — consulta RAG
+
+A aba **Consulta com IA** responde perguntas sobre contas, parcelas, pessoas e
+classificações gravadas no PostgreSQL. Escolha **Simples** para localizar registros
+por palavras-chave ou **Semântica** para localizar trechos por significado usando
+embeddings do Gemini. Nos dois modos, o Gemini elabora uma resposta a partir dos
+registros encontrados e a tela mostra as fontes consultadas.
+
+A chave do Gemini pode ser digitada na tela; ela é usada apenas na consulta e não
+é gravada no banco. Também pode ser configurada como `GEMINI_API_KEY` no ambiente
+do servidor. A primeira pesquisa semântica cria o índice auxiliar no banco; as
+próximas reutilizam os embeddings e atualizam somente dados alterados. O índice
+guarda textos derivados dos cadastros e lançamentos, nunca PDFs nem a chave da API.
+Para aplicar esta etapa a um banco já existente, execute `flask init-db` uma vez
+após atualizar os arquivos do sistema.
+
+Para a entrega, faça uma pergunta e guarde uma captura da resposta no modo
+**Simples** e outra no modo **Semântica**. Use uma chave própria do Google AI Studio;
+não a inclua nas capturas nem envie pelo chat.
 
 ## Consultar pelo pgAdmin
 

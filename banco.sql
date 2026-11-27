@@ -1,4 +1,4 @@
--- RuralFin - Etapa 2. Executar no banco ruralfin, pelo pgAdmin ou flask init-db.
+-- RuralFin - Etapas 2 e 3. Executar no banco ruralfin, pelo pgAdmin ou flask init-db.
 -- Valores financeiros usam NUMERIC, sem arredondamento de ponto flutuante.
 CREATE TABLE IF NOT EXISTS pessoas (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -77,6 +77,15 @@ CREATE TABLE IF NOT EXISTS auditoria (
     usuario VARCHAR(100) NOT NULL,
     ocorrido_em TIMESTAMPTZ NOT NULL DEFAULT now(),
     dados JSONB NOT NULL DEFAULT '{}'
+);
+
+-- Índice semântico auxiliar da Etapa 3; conteúdo financeiro é atualizado por hash.
+CREATE TABLE IF NOT EXISTS indice_rag (
+    chave VARCHAR(240) PRIMARY KEY,
+    hash CHAR(64) NOT NULL,
+    conteudo TEXT NOT NULL,
+    embedding JSONB NOT NULL,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_pessoas_status_nome ON pessoas(status, razao_social);
