@@ -372,7 +372,6 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--border);border-
     {% elif tela_consulta %}
     <section class="card">
       <h2>Consulta inteligente ao banco</h2>
-      <p class="hint">Faça uma pergunta sobre contas, parcelas, pessoas ou classificações registradas no RuralFin.</p>
       <form id="ragForm">
         <div class="grid">
           <div>
@@ -391,7 +390,6 @@ dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--border);border-
             <textarea id="ragPergunta" rows="3" maxlength="500" required placeholder="Ex.: Quais despesas de manutenção foram registradas em outubro?"></textarea>
           </div>
         </div>
-        <p class="hint">A chave é usada nesta consulta e não é salva. Se estiver configurada no servidor, deixe o campo vazio. A primeira busca semântica pode levar mais tempo enquanto prepara o índice.</p>
         <div class="actions"><button class="primary" type="submit" id="ragEnviar">Pesquisar</button></div>
       </form>
       <div id="ragStatus" class="status" role="status" aria-live="polite"></div>
