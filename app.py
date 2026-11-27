@@ -948,7 +948,7 @@ def filtrar_escopo_rag(documentos, pergunta):
 
 def buscar_simples(documentos, pergunta, limite=30):
     ignorar = {'a','as','o','os','de','da','do','das','dos','e','em','no','na','nos','nas',
-               'um','uma','com','por','para','me','minha','meu','qual','quais','quanto','quanta',
+               'um','uma','com','por','para','me','minha','minhas','meu','meus','qual','quais','quanto','quanta',
                'que','foi','sao','estao','tem','tenho','teve','total','valor','registrada','registradas',
                'registrado','registrados','nota','notas','conta','contas'}
     removidos = set(normalizar_rag(pergunta)) & {normalizar_rag(nome)[0] for nome in MESES_RAG}
