@@ -77,6 +77,10 @@ class ErroValidacao(ValueError):
     pass
 
 
+class ErroCotaEmbeddings(ErroValidacao):
+    pass
+
+
 def texto(valor, campo, limite=200, obrigatorio=True):
     if not isinstance(valor, str):
         raise ErroValidacao(f'{campo}: informe um texto.')
@@ -949,7 +953,7 @@ def filtrar_escopo_rag(documentos, pergunta):
 def buscar_simples(documentos, pergunta, limite=30):
     ignorar = {'a','as','o','os','de','da','do','das','dos','e','em','no','na','nos','nas',
                'um','uma','com','por','para','me','minha','minhas','meu','meus','qual','quais','quanto','quanta',
-               'que','foi','sao','estao','tem','tenho','teve','total','valor','registrada','registradas',
+               'que','foi','foram','ao','aos','longo','rural','rurais','sao','estao','tem','tenho','teve','total','valor','registrada','registradas',
                'registrado','registrados','nota','notas','conta','contas'}
     removidos = set(normalizar_rag(pergunta)) & {normalizar_rag(nome)[0] for nome in MESES_RAG}
     removidos.update(re.findall(r'\b20\d{2}\b', pergunta))
@@ -991,7 +995,7 @@ def chamar_embeddings(api_key, textos, tipo_tarefa):
             raise ErroValidacao('Não foi possível conectar ao serviço de embeddings do Gemini.') from erro
         if not resposta.ok:
             if resposta.status_code == 429:
-                mensagem = 'O Gemini atingiu o limite de uso das buscas semânticas. Tente novamente mais tarde.'
+                raise ErroCotaEmbeddings('A cota de embeddings do Gemini foi atingida.')
             elif resposta.status_code in (401, 403):
                 mensagem = 'A chave do Gemini não tem acesso ao modelo de embeddings. Confira a chave no Google AI Studio.'
             else:
@@ -1258,15 +1262,26 @@ def responder_consulta_rag():
     with conectar() as conn:
         documentos = documentos_rag(conn)
     documentos_escopo = filtrar_escopo_rag(documentos, pergunta)
+    modo_efetivo = modo
     if modo == 'simples':
         fontes = buscar_simples(documentos_escopo, pergunta)
         nome_busca = 'Busca simples por palavras-chave'
+        aviso = None
     else:
-        vetores = sincronizar_embeddings(documentos, api_key)
-        fontes = buscar_semantico(documentos_escopo, vetores, pergunta, api_key)
-        nome_busca = 'Busca semântica com embeddings'
+        try:
+            vetores = sincronizar_embeddings(documentos, api_key)
+            fontes = buscar_semantico(documentos_escopo, vetores, pergunta, api_key)
+            nome_busca = 'Busca semântica com embeddings'
+            aviso = None
+        except ErroCotaEmbeddings:
+            fontes = buscar_simples(documentos_escopo, pergunta)
+            nome_busca = 'Busca simples por palavras-chave (alternativa à semântica)'
+            modo_efetivo = 'simples'
+            aviso = ('A cota de embeddings do Gemini foi atingida. A consulta continuou '
+                     'com busca simples por palavras-chave.')
     resposta = gerar_resposta_rag(api_key, pergunta, fontes)
-    return jsonify({'resposta': resposta, 'modo': modo, 'busca': nome_busca,
+    return jsonify({'resposta': resposta, 'modo': modo_efetivo, 'busca': nome_busca,
+                    'aviso': aviso,
                     'registros': [doc['registro'] for doc in fontes if 'registro' in doc],
                     'resumos': [doc['resumo'] for doc in fontes
                                 if 'resumo' in doc and not doc['resumo']['classificacao']],

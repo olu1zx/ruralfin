@@ -133,6 +133,7 @@ button:focus-visible,a:focus-visible { outline:3px solid var(--wheat); outline-o
 .status:empty { margin:0; }
 .status.err { color:var(--err); }
 .status.ok { color:var(--forest); }
+.status.aviso { color:var(--wheat-dark); }
 .hidden { display:none!important; }
 .table-wrap { overflow:auto; }
 table { width:100%; min-width:640px; border-collapse:collapse; font-size:13px; }
@@ -1122,7 +1123,7 @@ ragFormulario.addEventListener('submit',async evento=>{
     const fontes=document.getElementById('ragFontes');fontes.replaceChildren();
     if(dados.fontes.length){for(const fonte of dados.fontes){const item=document.createElement('li');item.textContent=fonte.titulo;fontes.append(item);}}
     else{const item=document.createElement('li');item.textContent='Nenhum registro foi localizado.';fontes.append(item);}
-    resultado.classList.remove('hidden');status.textContent='Consulta concluída.';status.className='status ok';
+    resultado.classList.remove('hidden');status.textContent=dados.aviso||'Consulta concluída.';status.className=dados.aviso?'status aviso':'status ok';
   }catch(erro){status.textContent=erro.message;status.className='status err';}
   finally{botao.disabled=false;}
 });
